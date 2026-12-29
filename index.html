@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Соник, с наступающим!</title>
+<link href="https://fonts.googleapis.com/css2?family=Lobster&display=swap" rel="stylesheet">
+<style>
+body{margin:0;overflow:hidden;background:#07102b;color:#fff;font:17px/1.45 system-ui,sans-serif;text-align:center}
+canvas{display:block;touch-action:manipulation}
+h1{position:fixed;top:3vh;left:0;right:0;margin:0;font:400 clamp(30px,8.5vw,56px)/1.15 Lobster,cursive;text-shadow:0 0 18px #6fb8ff;pointer-events:none}
+#hint{position:fixed;bottom:14px;left:12px;right:12px;padding:10px;border-radius:30px;background:#07102bcc;pointer-events:none}
+#card{position:fixed;left:6vw;right:6vw;top:34%;max-width:380px;margin:auto;padding:22px;border-radius:22px;background:#0d1c4aee;border:1px solid #9fd4ff;box-shadow:0 0 40px #4aa8ff88;font:23px/1.4 Lobster,cursive;animation:p .35s}
+#card small{display:block;margin-top:12px;font:13px system-ui;opacity:.7}
+@keyframes p{from{transform:scale(.5);opacity:0}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Новогодняя поляна"></canvas>
+<h1>Соник, с наступающим<br>Новым годом!</h1>
+<div id="hint">Ты же по свету? Коснись ёлки и включи его</div>
+<div id="card" hidden></div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),hint=document.getElementById('hint'),card=document.getElementById('card');
+const R=(a,b)=>a+Math.random()*(b-a),TAU=Math.PI*2;
+let W,H,S,tx,ty,th,bg,lights=[],lit=false,caught=0,shake=0,taps=0,done=false,sparks=[],gift=null;
+const wishes=[
+"Терпения, стремящегося к бесконечности. Особенно когда аппаратура решила жить своей жизнью.",
+"Трудоспособности как у гирлянды: сиять долго, но с перерывами на розетку.",
+"Хороших друзей. Пусть их число монотонно растёт, а качество не падает.",
+"С родителями полного резонанса: чтобы слышали друг друга без помех и на нормальной громкости."];
+const flakes=wishes.map((w,i)=>({w,x:.14+i*.24,y:-.15*i,got:false}));
+const snow=Array.from({length:90},()=>({x:Math.random(),y:Math.random(),r:R(.7,2.6)}));
+
+function circle(g,X,Y,r,col){g.fillStyle=col;g.beginPath();g.arc(X,Y,r,0,TAU);g.fill()}
+function pine(g,X,Y,h,col,frost){
+ g.lineCap='round';
+ for(let i=0;i<h*3.2;i++){
+  const t=Math.random(),half=h*.34*t*(.8+.2*((t*7)%1)),px=X+R(-half,half),py=Y-h+t*h*.92;
+  g.strokeStyle=Math.random()<frost?'#d9efff':col[i%col.length];
+  g.lineWidth=R(1,2.2);g.beginPath();g.moveTo(px,py);
+  g.lineTo(px+(px-X)*.12+R(-4,4),py+R(3,h*.045+4));g.stroke();
+ }
+}
+function hill(g,y,amp,col){
+ g.fillStyle=col;g.beginPath();g.moveTo(0,H);g.lineTo(0,y);
+ g.bezierCurveTo(W*.3,y-amp,W*.6,y+amp,W,y-amp*.4);g.lineTo(W,H);g.fill();
+}
+function santa(g,X,Y,k){
+ g.save();g.translate(X,Y);g.scale(k,k);
+ g.fillStyle='#7a4a2a';g.fillRect(34,-105,5,108);circle(g,36,-108,9,'#bfe9ff');
+ g.fillStyle='#c8243a';g.beginPath();g.moveTo(-32,0);g.lineTo(-18,-70);g.lineTo(18,-70);g.lineTo(32,0);g.fill();
+ g.fillStyle='#fff';g.fillRect(-33,-8,66,10);g.fillRect(-5,-62,10,58);
+ circle(g,36,-52,7,'#2b6b4f');circle(g,-24,-46,8,'#2b6b4f');
+ circle(g,0,-80,15,'#f2c4a0');
+ [[-10,-68,10],[10,-68,10],[0,-60,13],[0,-50,9]].forEach(b=>circle(g,b[0],b[1],b[2],'#f4f8ff'));
+ circle(g,-5,-83,2,'#222');circle(g,6,-83,2,'#222');circle(g,0,-76,4,'#e88a80');
+ g.fillStyle='#c8243a';g.beginPath();g.moveTo(-17,-90);g.quadraticCurveTo(0,-128,24,-100);g.lineTo(16,-90);g.fill();
+ g.fillStyle='#fff';g.fillRect(-18,-94,36,8);circle(g,24,-100,6,'#fff');
+ g.restore();
+}
+function build(){
+ const d=Math.min(devicePixelRatio||1,1.5);
+ W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;c.style.width=W+'px';c.style.height=H+'px';x.setTransform(d,0,0,d,0,0);
+ S=Math.min(W,H*.7);tx=W/2;ty=H*.83;th=Math.min(H*.52,S*1.15);
+ bg=document.createElement('canvas');bg.width=c.width;bg.height=c.height;
+ const g=bg.getContext('2d');g.scale(d,d);
+ const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#050a22');sky.addColorStop(.6,'#1b3a75');sky.addColorStop(1,'#6b8fc4');
+ g.fillStyle=sky;g.fillRect(0,0,W,H);
+ for(let i=0;i<130;i++)circle(g,R(0,W),R(0,H*.55),R(.3,1.3),'#fff');
+ g.shadowColor='#fff3c4';g.shadowBlur=35;circle(g,W*.84,H*.22,S*.06,'#fff3c4');g.shadowBlur=0;
+ hill(g,H*.63,40,'#47659c');
+ for(let i=0;i<W/22;i++)pine(g,i*24+R(-8,8),H*.67+R(-8,12),R(S*.16,S*.28),['#17365a','#1d4267'],.08);
+ hill(g,H*.7,-25,'#a9c2e6');
+ [.04,.95,.16,.86].forEach((p,i)=>pine(g,W*p,H*.78+i*5,S*(.5-i*.05),['#0e3b37','#145046','#1c6152'],.18));
+ hill(g,H*.8,18,'#e3eefc');
+ g.fillStyle='#5b3a28';g.fillRect(tx-th*.04,ty-th*.1,th*.08,th*.13);
+ pine(g,tx,ty-th*.04,th,['#0b4a33','#13694a','#1f8a5c','#0f573e'],.09);
+ pine(g,tx,ty-th*.04,th,['#136347','#22935f'],.04);
+ for(let i=0;i<14;i++){const bx=R(0,W),by=R(H*.86,H);if(Math.abs(bx-tx)<th*.35)continue;
+  for(let j=0;j<9;j++)circle(g,bx+R(-18,18),by+R(-8,6),R(5,11),j>5?'#f4f9ff':'#24554f')}
+ santa(g,Math.max(48,tx-th*.42),H*.86,S/430);
+ lights=Array.from({length:46},(_,i)=>{const t=.1+.88*(i+.5)/46,h=th*.3*t;return{x:tx+Math.sin(i*2.4)*h,y:ty-th*1.04+t*th*.92,c:['#ffd45c','#ff5f8f','#5fe0ff','#8dff8a'][i%4]}});
+ gift={x:Math.min(W-52,tx+th*.34),y:H*.85,s:Math.max(34,S*.11)};
+}
+function show(text,small){card.innerHTML=text+'<small>'+small+'</small>';card.hidden=false}
+function boom(X,Y){const col='hsl('+R(0,360)+',95%,68%)';for(let i=0;i<50;i++){const a=R(0,TAU),v=R(1,5);sparks.push({x:X,y:Y,u:Math.cos(a)*v,v:Math.sin(a)*v,l:R(40,80),c:col})}}
+c.onpointerdown=e=>{
+ const X=e.clientX,Y=e.clientY;
+ if(!card.hidden){card.hidden=true;return}
+ if(!lit){if(Math.abs(X-tx)<th*.4&&Y>ty-th*1.1&&Y<ty){lit=true;hint.textContent='Поймай 4 светящиеся снежинки: 0 из 4'}return}
+ if(caught<4){
+  const f=flakes.find(f=>!f.got&&Math.hypot(X-f.x*W,Y-f.y*H)<42);
+  if(f){f.got=true;caught++;show(f.w,'Коснись, чтобы закрыть');hint.textContent=caught<4?'Поймано: '+caught+' из 4':'Под ёлкой что-то появилось. Коснись 3 раза'}
+  return;
+ }
+ if(done){boom(X,Y);return}
+ if(Math.hypot(X-gift.x,Y-gift.y+gift.s/2)<gift.s*1.4){
+  shake=25;if(++taps==3){done=true;hint.textContent='Касайся неба: будет салют';
+   for(let i=0;i<5;i++)setTimeout(()=>boom(R(W*.15,W*.85),R(H*.18,H*.5)),i*350);
+   setTimeout(()=>show('Пусть в новом году свет включается вовремя, музыка не зависает, а самые вредные задачи сходятся с ответом. С праздником!','Коснись, чтобы вернуться на поляну'),1900)}
+ }
+};
+function flake(X,Y,r,a){
+ x.save();x.translate(X,Y);x.rotate(a);x.strokeStyle='#fff';x.lineWidth=3;x.shadowColor='#7fd0ff';x.shadowBlur=16;x.beginPath();
+ for(let i=0;i<6;i++){x.rotate(TAU/6);x.moveTo(0,0);x.lineTo(0,r);x.moveTo(-r*.28,r*.85);x.lineTo(0,r*.55);x.lineTo(r*.28,r*.85)}
+ x.stroke();x.restore();
+}
+function box(t){
+ const{s}=gift,X=gift.x+(shake>0?Math.sin(t/25)*shake*.3:0),Y=gift.y;if(shake>0)shake--;
+ x.fillStyle='#3f6dff';x.fillRect(X-s/2,Y-s*.8,s,s*.8);
+ x.fillStyle='#ff6fae';x.fillRect(X-s*.08,Y-s*.8,s*.16,s*.8);
+ x.save();x.translate(X+(done?s*.7:0),Y-s*.8-(done?s*.5:taps*4));x.rotate(done?.6:0);
+ x.fillStyle='#6f95ff';x.fillRect(-s*.57,-s*.2,s*1.14,s*.22);
+ x.strokeStyle='#ff6fae';x.lineWidth=5;x.beginPath();x.ellipse(-s*.17,-s*.32,s*.18,s*.1,.4,0,TAU);x.moveTo(s*.35,-s*.32);x.ellipse(s*.17,-s*.32,s*.18,s*.1,-.4,0,TAU);x.stroke();x.restore();
+}
+let last=0;
+function loop(t){
+ const dt=Math.min(t-last,50)/1000;last=t;
+ x.drawImage(bg,0,0,W,H);
+ lights.forEach((l,i)=>{
+  if(!lit){circle(x,l.x,l.y,3,'#8fa6b8');return}
+  x.globalAlpha=.25;circle(x,l.x,l.y,11,l.c);
+  x.globalAlpha=.65+.35*Math.sin(t/300+i);circle(x,l.x,l.y,4,l.c);x.globalAlpha=1;
+ });
+ x.shadowColor='#ffd45c';x.shadowBlur=lit?30:0;x.fillStyle='#ffd45c';x.beginPath();
+ for(let i=0;i<10;i++){const a=i*TAU/10-TAU/4,r=th*(i%2?.022:.055);x.lineTo(tx+Math.cos(a)*r,ty-th*1.05+Math.sin(a)*r)}
+ x.fill();x.shadowBlur=0;
+ x.globalAlpha=.85;
+ snow.forEach(p=>{p.y=(p.y+p.r*dt*.025)%1;circle(x,p.x*W+Math.sin(t/900+p.r*9)*8,p.y*H,p.r,'#fff')});
+ x.globalAlpha=1;
+ if(caught==4)box(t);
+ else if(lit)flakes.forEach((f,i)=>{if(f.got)return;if(card.hidden)f.y+=dt*.11;if(f.y>.8)f.y=-.05;if(f.y>0)flake(f.x*W,f.y*H,22,t/1200+i)});
+ sparks=sparks.filter(p=>p.l-->0);
+ sparks.forEach(p=>{p.x+=p.u;p.y+=p.v;p.v+=.04;p.u*=.98;x.globalAlpha=Math.min(1,p.l/30);circle(x,p.x,p.y,2.2,p.c)});
+ x.globalAlpha=1;
+ requestAnimationFrame(loop);
+}
+onresize=build;build();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
